@@ -1,0 +1,357 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 BigInt      @id @default(autoincrement())
+  email              String      @unique @db.VarChar(255)
+  password_hash      String      @db.VarChar(255)
+  full_name          String      @db.VarChar(255)
+  mobile             String      @db.VarChar(20)
+  profile_pic_url    String?     @db.VarChar(512)
+  is_active          Boolean     @default(true)
+  is_mfa_enabled     Boolean     @default(false)
+  mfa_secret         String?     @db.VarChar(255)
+  last_login_at      DateTime?
+  failed_login_attempts Int      @default(0)
+  locked_until       DateTime?
+  password_changed_at DateTime?
+  created_at         DateTime    @default(now())
+  updated_at         DateTime    @updatedAt
+  deleted_at         DateTime?
+
+  employee           Employee?      @relation("UserEmployee")
+  user_roles         UserRole[]
+  refresh_tokens     RefreshToken[]
+  audit_logs         AuditLog[]
+  notifications      Notification[]
+  created_visitors   Visitor[]      @relation("Creator")
+  checkin_actions    CheckinLog[]   @relation("Performer")
+
+  @@index([email])
+  @@index([mobile])
+}
+
+model RefreshToken {
+  id         BigInt   @id @default(autoincrement())
+  token      String   @unique @db.VarChar(512)
+  user_id    BigInt
+  expires_at DateTime
+  created_at DateTime @default(now())
+
+  user       User     @relation(fields: [user_id], references: [id])
+}
+
+model Role {
+  id          BigInt   @id @default(autoincrement())
+  name        String   @unique @db.VarChar(50)
+  description String?  @db.VarChar(255)
+
+  user_roles   UserRole[]
+  role_permissions RolePermission[]
+}
+
+model Permission {
+  id          BigInt   @id @default(autoincrement())
+  resource    String   @db.VarChar(100)
+  action      String   @db.VarChar(50)
+  description String?  @db.VarChar(255)
+
+  role_permissions RolePermission[]
+
+  @@unique([resource, action])
+}
+
+model UserRole {
+  user_id BigInt
+  role_id BigInt
+
+  user    User   @relation(fields: [user_id], references: [id])
+  role    Role   @relation(fields: [role_id], references: [id])
+
+  @@id([user_id, role_id])
+}
+
+model RolePermission {
+  role_id       BigInt
+  permission_id BigInt
+
+  role       Role       @relation(fields: [role_id], references: [id])
+  permission Permission @relation(fields: [permission_id], references: [id])
+
+  @@id([role_id, permission_id])
+}
+
+model Department {
+  id                 BigInt        @id @default(autoincrement())
+  name               String        @db.VarChar(255)
+  head_user_id       BigInt?
+  parent_dept_id     BigInt?
+  created_at         DateTime      @default(now())
+  updated_at         DateTime      @updatedAt
+  deleted_at         DateTime?
+
+  head_employee      Employee?     @relation("HeadEmployee", fields: [head_user_id], references: [id])
+  parent_dept        Department?   @relation("ParentDept", fields: [parent_dept_id], references: [id])
+  child_departments  Department[]  @relation("ParentDept")
+  employees          Employee[]
+  appointments       Appointment[]
+
+  @@index([head_user_id])
+  @@index([parent_dept_id])
+}
+
+model Location {
+  id          BigInt   @id @default(autoincrement())
+  name        String   @db.VarChar(255)
+  address     String   @db.Text
+  city        String?  @db.VarChar(100)
+  state       String?  @db.VarChar(100)
+  country     String?  @db.VarChar(100)
+  postal_code String?  @db.VarChar(20)
+  contact_phone String? @db.VarChar(20)
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+  deleted_at  DateTime?
+
+  employees   Employee[]
+  appointments Appointment[]
+}
+
+model Employee {
+  id                    BigInt         @id @default(autoincrement())
+  user_id               BigInt         @unique
+  employee_code         String         @unique @db.VarChar(50)
+  department_id         BigInt
+  designation           String?        @db.VarChar(255)
+  location_id           BigInt
+  is_approver           Boolean        @default(false)
+  approval_limit        Int            @default(0)
+  created_at            DateTime       @default(now())
+  updated_at            DateTime       @updatedAt
+  deleted_at            DateTime?
+
+  user                  User           @relation("UserEmployee", fields: [user_id], references: [id])
+  department            Department     @relation(fields: [department_id], references: [id])
+  location              Location       @relation(fields: [location_id], references: [id])
+
+  headed_departments    Department[]   @relation("HeadEmployee")
+
+  hosted_appointments   Appointment[]  @relation("Host")
+  approved_appointments Approval[]     @relation("Approver")
+}
+
+model Visitor {
+  id               BigInt   @id @default(autoincrement())
+  first_name       String   @db.VarChar(100)
+  last_name        String   @db.VarChar(100)
+  email            String?  @db.VarChar(255)
+  mobile           String   @db.VarChar(20)
+  company          String?  @db.VarChar(255)
+  designation      String?  @db.VarChar(255)
+  address          String?  @db.Text
+  country          String?  @db.VarChar(100)
+  state            String?  @db.VarChar(100)
+  city             String?  @db.VarChar(100)
+  visitor_category VisitorCategory @default(GUEST)
+  emergency_contact_name String? @db.VarChar(255)
+  emergency_contact_phone String? @db.VarChar(20)
+  vehicle_number   String?  @db.VarChar(50)
+  id_proof_type    IdProofType?
+  id_proof_number  String?  @db.VarChar(100)
+  id_proof_url     String?  @db.VarChar(512)
+  photo_url        String?  @db.VarChar(512)
+  signature_url    String?  @db.VarChar(512)
+  created_by       BigInt?
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+  deleted_at       DateTime?
+
+  creator          User?    @relation("Creator", fields: [created_by], references: [id])
+  appointments     Appointment[]
+
+  @@index([mobile])
+  @@index([email])
+  @@index([company])
+}
+
+enum VisitorCategory {
+  GUEST
+  VENDOR
+  CONTRACTOR
+  INTERVIEW
+  VIP
+  OTHER
+}
+
+enum IdProofType {
+  PASSPORT
+  DRIVING_LICENSE
+  NATIONAL_ID
+  OTHER
+}
+
+model Appointment {
+  id            BigInt   @id @default(autoincrement())
+  visitor_id    BigInt
+  host_employee_id BigInt
+  location_id   BigInt
+  department_id BigInt
+  purpose       String   @db.VarChar(255)
+  meeting_subject String? @db.Text
+  visit_date    DateTime
+  visit_time    String?  @db.VarChar(10)
+  expected_duration_minutes Int @default(60)
+  status        AppointmentStatus @default(PENDING)
+  qr_code       String?  @unique @db.VarChar(255)
+  badge_url     String?  @db.VarChar(512)
+  check_in_time DateTime?
+  check_out_time DateTime?
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+  deleted_at    DateTime?
+
+  visitor       Visitor  @relation(fields: [visitor_id], references: [id])
+  host          Employee @relation("Host", fields: [host_employee_id], references: [id])
+  location      Location @relation(fields: [location_id], references: [id])
+  department    Department @relation(fields: [department_id], references: [id])
+  approvals     Approval[]
+  qr_code_record QrCode?
+  checkin_logs  CheckinLog[]
+
+  @@index([visitor_id])
+  @@index([host_employee_id])
+  @@index([visit_date])
+  @@index([status])
+}
+
+enum AppointmentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  CHECKED_IN
+  CHECKED_OUT
+}
+
+model Approval {
+  id            BigInt   @id @default(autoincrement())
+  appointment_id BigInt
+  approver_employee_id BigInt
+  status        ApprovalStatus @default(PENDING)
+  comments      String?  @db.Text
+  actioned_at   DateTime?
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  appointment   Appointment @relation(fields: [appointment_id], references: [id])
+  approver      Employee @relation("Approver", fields: [approver_employee_id], references: [id])
+
+  @@index([appointment_id])
+  @@index([approver_employee_id])
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DELEGATED
+  ESCALATED
+}
+
+model QrCode {
+  id            BigInt   @id @default(autoincrement())
+  appointment_id BigInt  @unique
+  code          String   @unique @db.VarChar(255)
+  expires_at    DateTime
+  created_at    DateTime @default(now())
+
+  appointment   Appointment @relation(fields: [appointment_id], references: [id])
+
+  @@index([code])
+}
+
+model CheckinLog {
+  id              BigInt   @id @default(autoincrement())
+  appointment_id  BigInt
+  action          CheckAction
+  performed_by_user_id BigInt?
+  timestamp       DateTime @default(now())
+  device_info     String?  @db.VarChar(255)
+  ip_address      String?  @db.VarChar(45)
+
+  appointment     Appointment @relation(fields: [appointment_id], references: [id])
+  performer       User?    @relation("Performer", fields: [performed_by_user_id], references: [id])
+
+  @@index([appointment_id])
+  @@index([timestamp])
+}
+
+enum CheckAction {
+  CHECK_IN
+  CHECK_OUT
+}
+
+model Notification {
+  id            BigInt   @id @default(autoincrement())
+  recipient_user_id BigInt?
+  recipient_email String?  @db.VarChar(255)
+  recipient_mobile String? @db.VarChar(20)
+  type          NotifType
+  subject       String?  @db.VarChar(255)
+  body          String?  @db.Text
+  status        NotifStatus @default(PENDING)
+  sent_at       DateTime?
+  error         String?  @db.Text
+  created_at    DateTime @default(now())
+
+  recipient     User?    @relation(fields: [recipient_user_id], references: [id])
+
+  @@index([recipient_user_id])
+  @@index([status])
+}
+
+enum NotifType {
+  EMAIL
+  SMS
+  WHATSAPP
+}
+
+enum NotifStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model AuditLog {
+  id            BigInt   @id @default(autoincrement())
+  user_id       BigInt?
+  action        String   @db.VarChar(100)
+  resource_type String   @db.VarChar(50)
+  resource_id   BigInt?
+  old_value     Json?
+  new_value     Json?
+  ip_address    String?  @db.VarChar(45)
+  user_agent    String?  @db.Text
+  created_at    DateTime @default(now())
+
+  user          User?    @relation(fields: [user_id], references: [id])
+
+  @@index([user_id])
+  @@index([resource_type, resource_id])
+  @@index([created_at])
+}
+
+model SystemSetting {
+  id            BigInt   @id @default(autoincrement())
+  setting_key   String   @unique @db.VarChar(100)
+  setting_value String?  @db.Text
+  description   String?  @db.VarChar(255)
+  updated_at    DateTime @updatedAt
+}

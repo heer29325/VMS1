@@ -1,0 +1,15 @@
+﻿import { Router } from 'express';
+import authRoutes from './authRoutes';
+import visitorRoutes from './visitorRoutes';
+import appointmentRoutes from './appointmentRoutes';
+import approvalRoutes from './approvalRoutes';
+import adminRoutes from './adminRoutes';
+import reportRoutes from './reportRoutes';
+const router = Router();
+router.use('/auth', authRoutes);
+router.use('/visitors', visitorRoutes);
+router.use('/appointments', appointmentRoutes);
+router.use('/approvals', approvalRoutes);
+router.use('/admin', adminRoutes);
+router.use('/reports', reportRoutes);
+export default router;
